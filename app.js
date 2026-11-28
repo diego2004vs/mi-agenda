@@ -18,8 +18,8 @@ let filters=new Set(), lastDeleted=null, editing=null, toastT=null;
 function loadLocal(){try{const a=JSON.parse(localStorage.getItem(LS)||'[]');a.forEach(e=>e&&e.id&&items.set(e.id,e))}catch(e){}}
 function saveLocal(){try{localStorage.setItem(LS,JSON.stringify([...items.values()]))}catch(e){toast('No se pudo guardar en el móvil',false)}}
 function clean(e){const o={};for(const k of['title','type','date','start','end','allDay','place','notes','done','created'])o[k]=e[k];return o}
-function put(e){items.set(e.id,e);saveLocal();render()}
-function remove(id){items.delete(id);saveLocal();render()}
+function put(e){items.set(e.id,e);saveLocal();render();scheduleSync()}
+function remove(id){items.delete(id);saveLocal();render();scheduleSync()}
 
 const byTime=(a,b)=>(a.allDay===b.allDay?0:a.allDay?-1:1)||(a.start||'').localeCompare(b.start||'')||(a.title||'').localeCompare(b.title||'');
 const onDay=d=>[...items.values()].filter(e=>e.date===d).sort(byTime);
@@ -79,7 +79,7 @@ function openForm(e,date){
  $('fName').value=e?.title||'';$('fDate').value=e?.date||date||sel;
  $('fAll').checked=!!e?.allDay;$('fStart').value=e?.start||'';$('fEnd').value=e?.end||'';
  $('fPlace').value=e?.place||'';$('fNotes').value=e?.notes||'';
- $('fDel').hidden=!e;$('fCal').hidden=!e;$('fCalHint').hidden=!e;$('fErr').textContent='';$('times').hidden=$('fAll').checked;
+ $('fDel').hidden=!e;$('fErr').textContent='';$('times').hidden=$('fAll').checked;
  $('veil').classList.add('on');setTimeout(()=>$('fName').focus(),50);
 }
 function closeForm(){$('veil').classList.remove('on');editing=null}
@@ -93,45 +93,14 @@ $('form').addEventListener('submit',ev=>{
  const wasEdit=!!editing;
  const e={id:editing?.id||('e'+Date.now().toString(36)+Math.random().toString(36).slice(2,7)),type:$('form').type.value,title,date,allDay:allDay||!start,start,end:start?end:'',place:$('fPlace').value.trim(),notes:$('fNotes').value.trim(),done:!!editing?.done,created:editing?.created||Date.now()};
  sel=date;const d=parse(date);cursor=new Date(d.getFullYear(),d.getMonth(),1);
- closeForm();put(e);toast(wasEdit?'Cambios guardados':'Plan guardado',false,e);
+ closeForm();put(e);toast(wasEdit?'Cambios guardados':'Plan guardado',false);
 });
 $('fDel').onclick=()=>{const e=editing;if(!e)return;closeForm();lastDeleted=e;remove(e.id);toast('Plan borrado',true)};
 $('fCancel').onclick=closeForm;
-$('fCal').onclick=()=>{if(editing)addToCalendar(editing)};
 $('veil').addEventListener('click',ev=>{if(ev.target===$('veil'))closeForm()});
 $('fAll').onchange=()=>{$('times').hidden=$('fAll').checked};
 
-let toastCal=null;
-function toast(msg,undo,calEv){clearTimeout(toastT);$('toastMsg').textContent=msg;$('undo').hidden=!undo;toastCal=calEv||null;$('tCal').hidden=!calEv;$('toast').classList.add('on');toastT=setTimeout(()=>$('toast').classList.remove('on'),undo||calEv?7000:2200)}
-$('tCal').onclick=()=>{if(toastCal)addToCalendar(toastCal);$('toast').classList.remove('on')};
-
-const icsEsc=s=>String(s||'').replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');
-const icsDate=d=>d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate());
-const icsDT=d=>icsDate(d)+'T'+pad(d.getHours())+pad(d.getMinutes())+'00';
-function buildICS(e){
- const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Mi agenda//ES','CALSCALE:GREGORIAN','METHOD:PUBLISH','BEGIN:VEVENT','UID:'+e.id+'@mi-agenda','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z'];
- const day=parse(e.date);
- if(e.allDay||!e.start){
-  const next=new Date(day);next.setDate(next.getDate()+1);
-  L.push('DTSTART;VALUE=DATE:'+icsDate(day),'DTEND;VALUE=DATE:'+icsDate(next));
- }else{
-  const [h,m]=e.start.split(':').map(Number);const s=new Date(day);s.setHours(h,m,0,0);
-  let en;if(e.end){const [h2,m2]=e.end.split(':').map(Number);en=new Date(day);en.setHours(h2,m2,0,0)}
-  if(!en||en<=s){en=new Date(s.getTime()+3600000)}
-  L.push('DTSTART:'+icsDT(s),'DTEND:'+icsDT(en));
- }
- L.push('SUMMARY:'+icsEsc(e.title));
- if(e.place)L.push('LOCATION:'+icsEsc(e.place));
- if(e.notes)L.push('DESCRIPTION:'+icsEsc(e.notes));
- L.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsEsc('Mañana: '+e.title),'TRIGGER:'+(e.allDay||!e.start?'-PT15H':'-P1D'),'END:VALARM','END:VEVENT','END:VCALENDAR');
- return L.join('\r\n')+'\r\n';
-}
-function addToCalendar(e){
- const blob=new Blob([buildICS(e)],{type:'text/calendar;charset=utf-8'});
- const url=URL.createObjectURL(blob);
- const a=document.createElement('a');a.href=url;a.download=(e.title||'plan').replace(/[^\p{L}\p{N} _-]/gu,'').slice(0,40)+'.ics';
- document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
-}
+function toast(msg,undo){clearTimeout(toastT);$('toastMsg').textContent=msg;$('undo').hidden=!undo;$('toast').classList.add('on');toastT=setTimeout(()=>$('toast').classList.remove('on'),undo?6000:2200)}
 $('undo').onclick=()=>{if(lastDeleted){put(lastDeleted);lastDeleted=null}$('toast').classList.remove('on')};
 
 document.addEventListener('click',ev=>{
@@ -171,6 +140,61 @@ $('imp').onchange=async ev=>{
  }catch(err){toast('Ese archivo no es una copia de Mi agenda',false)}
 };
 
-loadLocal();render();
+const PUSH='https://mi-agenda-avisos.diegomilesvs.workers.dev';
+const VAPID='BOW9_016vZnaDD6MihtGvDJsLxOcTDynTPp8sfYd5smQh1iFaH1OPLx4gz3LtZHY2g85dkgoQUVLP8lSta44rHw';
+const keyBytes=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0));
+function reminders(){
+ const now=Date.now(),out=[];
+ for(const e of items.values()){
+  if(e.done||!e.date)continue;
+  const at=parse(e.date);at.setDate(at.getDate()-1);let body;
+  if(e.allDay||!e.start){at.setHours(9,0,0,0);body='Mañana, todo el día'}
+  else{const[h,m]=e.start.split(':').map(Number);at.setHours(h,m,0,0);body='Mañana a las '+e.start}
+  if(e.place)body+=' · '+e.place;
+  if(at.getTime()>now)out.push({id:e.id,at:at.getTime(),title:e.title,body});
+ }
+ return out;
+}
+const canPush=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+async function getSub(){if(!canPush())return null;const reg=await navigator.serviceWorker.ready;return reg.pushManager.getSubscription()}
+function pushUI(state){
+ const box=$('pushBox'),msg=$('pushMsg'),btn=$('pushBtn');
+ const M={off:['Activa los avisos y te recordaré cada plan 24 horas antes.','Activar avisos'],
+  unsupported:['Para recibir avisos, abre Mi agenda desde su icono en la pantalla de inicio.',''],
+  denied:['Las notificaciones están bloqueadas. Actívalas en Ajustes › Notificaciones › Mi agenda y vuelve a abrir la app.',''],
+  err:['No se pudieron programar los avisos. Revisa tu conexión.','Reintentar']};
+ if(state==='on'||state==='offline'){box.hidden=true;$('status').textContent=state==='on'?'Avisos activados: te recordaré cada plan 24 horas antes.':'Sin conexión: los avisos se actualizarán cuando vuelva internet.';return}
+ box.hidden=false;msg.textContent=M[state][0];btn.textContent=M[state][1];btn.hidden=!M[state][1];
+}
+let syncT=null;
+function scheduleSync(){clearTimeout(syncT);syncT=setTimeout(syncNow,800)}
+async function syncNow(){
+ try{
+  const sub=await getSub();if(!sub)return false;
+  const r=await fetch(PUSH+'/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sub:sub.toJSON(),reminders:reminders()})});
+  pushUI(r.ok?'on':'err');return r.ok;
+ }catch(err){pushUI(navigator.onLine?'err':'offline');return false}
+}
+async function enablePush(){
+ if(!canPush()){pushUI('unsupported');return}
+ try{
+  const perm=await Notification.requestPermission();
+  if(perm!=='granted'){pushUI(perm==='denied'?'denied':'off');return}
+  const reg=await navigator.serviceWorker.ready;
+  let sub=await reg.pushManager.getSubscription();
+  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:keyBytes(VAPID)});
+  if(await syncNow()){toast('Avisos activados',false);fetch(PUSH+'/test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({endpoint:sub.endpoint})}).catch(()=>{})}
+ }catch(err){pushUI('err')}
+}
+$('pushBtn').onclick=()=>{$('pushBtn').textContent==='Reintentar'?syncNow():enablePush()};
+window.addEventListener('online',scheduleSync);
+async function initPush(){
+ if(!canPush()){pushUI('unsupported');return}
+ if(Notification.permission==='denied'){pushUI('denied');return}
+ const sub=Notification.permission==='granted'?await getSub():null;
+ if(sub)syncNow();else pushUI('off');
+}
+
+loadLocal();render();initPush();
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 }

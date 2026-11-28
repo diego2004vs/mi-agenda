@@ -14,7 +14,7 @@
 <meta name="theme-color" content="#e5482f">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <header class="top">
@@ -52,6 +52,7 @@
    </div>
   </div>
  </section>
+ <div class="push" id="pushBox" hidden><p id="pushMsg"></p><button class="ghost" id="pushBtn" hidden>Activar avisos</button></div>
  <p class="status" id="status">Se guarda en este móvil, también sin internet.</p>
 </main>
 
@@ -82,8 +83,6 @@
   <input class="inp" id="fPlace" maxlength="120" autocomplete="off" placeholder="Opcional">
   <label class="f" for="fNotes">Notas</label>
   <textarea class="inp" id="fNotes" maxlength="1000" placeholder="Con quién, qué llevar…"></textarea>
-  <button type="button" class="cal" id="fCal" hidden>Añadir aviso al Calendario del iPhone</button>
-  <p class="hint" id="fCalHint" hidden>Te avisará el día antes, a la misma hora.</p>
   <div class="err" id="fErr" role="alert"></div>
   <div class="acts">
    <button type="button" class="del" id="fDel" hidden>Borrar</button>
@@ -93,8 +92,8 @@
  </form>
 </div>
 
-<div class="toast" id="toast" role="status"><span id="toastMsg"></span><button id="undo">Deshacer</button><button id="tCal" hidden>Añadir aviso</button></div>
+<div class="toast" id="toast" role="status"><span id="toastMsg"></span><button id="undo">Deshacer</button></div>
 
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

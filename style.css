@@ -86,5 +86,6 @@ textarea.inp{height:84px;padding:10px 12px;resize:vertical}
 .upl{display:inline-flex;align-items:center;cursor:pointer}
 [hidden]{display:none!important}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-.cal{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:48px;margin-top:16px;border-radius:14px;border:2px solid var(--cita);background:none;color:var(--cita);font-weight:600}
-.hint{font-size:13px;color:var(--soft);margin:6px 0 0}
+.push{margin:18px 16px 0;padding:14px 16px;border-radius:16px;background:var(--cell);display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.push p{margin:0;flex:1 1 200px;font-size:15px}
+.push .ghost{border-color:var(--cover);color:var(--cover)}
