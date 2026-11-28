@@ -211,17 +211,19 @@ function applySaid(text){
 let sayT=null;
 $('fSay').addEventListener('input',()=>{clearTimeout(sayT);sayT=setTimeout(()=>{const v=$('fSay').value.trim();if(v)applySaid(v)},700)});
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 let rec=null;
-function keyboardMic(msg){$('fSay').focus();sayState(msg||'Toca el micrófono del teclado y di el plan.')}
+function keyboardMic(msg){$('fSay').focus();sayState(msg||'Ahora toca el micrófono del teclado (abajo, junto a la barra espaciadora) y di el plan. Si no lo ves, actívalo en Ajustes › General › Teclado › Activar Dictado.')}
 $('mic').onclick=()=>{
  if(rec){rec.stop();return}
- if(!SR){keyboardMic();return}
+ if(!SR||isIOS){keyboardMic();return}
  try{
   rec=new SR();rec.lang='es-ES';rec.interimResults=true;rec.continuous=false;
   rec.onresult=ev=>{let t='';for(const r of ev.results)t+=r[0].transcript;$('fSay').value=t;if(ev.results[ev.results.length-1].isFinal)applySaid(t)};
   rec.onerror=ev=>{if(ev.error==='not-allowed'||ev.error==='service-not-allowed')keyboardMic('No tengo permiso para el micrófono. Usa el micrófono del teclado.');else if(ev.error==='no-speech')sayState('No te he oído. Toca el micrófono e inténtalo otra vez.')};
   rec.onend=()=>{rec=null;$('mic').classList.remove('on')};
   rec.start();$('mic').classList.add('on');sayState('Te escucho… di el plan y espera un segundo.');
+  setTimeout(()=>{if(rec&&!$('fSay').value.trim()){try{rec.abort()}catch(x){}rec=null;$('mic').classList.remove('on');sayState('No he podido oírte con este micrófono. Toca el cuadro y usa el micrófono del teclado.')}},8000);
  }catch(err){rec=null;keyboardMic()}
 };
 
