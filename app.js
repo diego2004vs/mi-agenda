@@ -79,10 +79,10 @@ function openForm(e,date){
  $('fName').value=e?.title||'';$('fDate').value=e?.date||date||sel;
  $('fAll').checked=!!e?.allDay;$('fStart').value=e?.start||'';$('fEnd').value=e?.end||'';
  $('fPlace').value=e?.place||'';$('fNotes').value=e?.notes||'';
- $('fDel').hidden=!e;$('fErr').textContent='';$('times').hidden=$('fAll').checked;
- $('veil').classList.add('on');setTimeout(()=>$('fName').focus(),50);
+ $('fDel').hidden=!e;$('sayBox').hidden=!!e;$('fSay').value='';sayState('');$('fErr').textContent='';$('times').hidden=$('fAll').checked;
+ $('veil').classList.add('on');if(e)setTimeout(()=>$('fName').focus(),50);else $('fSay').focus();
 }
-function closeForm(){$('veil').classList.remove('on');editing=null}
+function closeForm(){$('veil').classList.remove('on');editing=null;if(rec){try{rec.abort()}catch(x){}rec=null;$('mic').classList.remove('on')}}
 
 $('form').addEventListener('submit',ev=>{
  ev.preventDefault();
@@ -194,6 +194,36 @@ async function initPush(){
  const sub=Notification.permission==='granted'?await getSub():null;
  if(sub)syncNow();else pushUI('off');
 }
+
+function sayState(t){$('sayHint').textContent=t||'Toca el micrófono y di el plan, por ejemplo: «Dentista el martes a las 5 de la tarde en la calle Mayor».'}
+function applySaid(text){
+ const p=window.parsePlan?window.parsePlan(text):null;if(!p)return;
+ if(p.title)$('fName').value=p.title;
+ if(p.date)$('fDate').value=p.date;
+ $('form').type.value=p.type;
+ if(p.start){$('fAll').checked=false;$('fStart').value=p.start;$('fEnd').value=p.end||''}else if(p.date){$('fAll').checked=true}
+ $('times').hidden=$('fAll').checked;
+ if(p.place)$('fPlace').value=p.place;
+ const d=$('fDate').value;
+ const bits=[p.title,d?fmtDay.format(parse(d)):'',p.start?'a las '+p.start:'todo el día'].filter(Boolean).join(', ');
+ sayState(p.title?'Entendido: '+bits+'. Revísalo y pulsa Guardar.':'No he pillado el título; escríbelo abajo.');
+}
+let sayT=null;
+$('fSay').addEventListener('input',()=>{clearTimeout(sayT);sayT=setTimeout(()=>{const v=$('fSay').value.trim();if(v)applySaid(v)},700)});
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null;
+function keyboardMic(msg){$('fSay').focus();sayState(msg||'Toca el micrófono del teclado y di el plan.')}
+$('mic').onclick=()=>{
+ if(rec){rec.stop();return}
+ if(!SR){keyboardMic();return}
+ try{
+  rec=new SR();rec.lang='es-ES';rec.interimResults=true;rec.continuous=false;
+  rec.onresult=ev=>{let t='';for(const r of ev.results)t+=r[0].transcript;$('fSay').value=t;if(ev.results[ev.results.length-1].isFinal)applySaid(t)};
+  rec.onerror=ev=>{if(ev.error==='not-allowed'||ev.error==='service-not-allowed')keyboardMic('No tengo permiso para el micrófono. Usa el micrófono del teclado.');else if(ev.error==='no-speech')sayState('No te he oído. Toca el micrófono e inténtalo otra vez.')};
+  rec.onend=()=>{rec=null;$('mic').classList.remove('on')};
+  rec.start();$('mic').classList.add('on');sayState('Te escucho… di el plan y espera un segundo.');
+ }catch(err){rec=null;keyboardMic()}
+};
 
 loadLocal();render();initPush();
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));

@@ -86,6 +86,15 @@ textarea.inp{height:84px;padding:10px 12px;resize:vertical}
 .upl{display:inline-flex;align-items:center;cursor:pointer}
 [hidden]{display:none!important}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.say{margin:4px 0 6px;padding:12px;border-radius:14px;background:var(--cell)}
+.say label.f{margin-top:0}
+.sayRow{display:flex;gap:8px}
+.sayRow .inp{background:var(--bg)}
+.mic{flex:none;width:48px;height:48px;border-radius:12px;border:0;background:var(--cover);color:#fff;display:grid;place-items:center}
+.mic.on{animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.12)}}
+@media (prefers-reduced-motion:reduce){.mic.on{animation:none;outline:3px solid var(--cover);outline-offset:2px}}
+.hint{font-size:13px;color:var(--soft);margin:6px 0 0}
 .push{margin:18px 16px 0;padding:14px 16px;border-radius:16px;background:var(--cell);display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
 .push p{margin:0;flex:1 1 200px;font-size:15px}
 .push .ghost{border-color:var(--cover);color:var(--cover)}
