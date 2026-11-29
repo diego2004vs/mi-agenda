@@ -170,12 +170,15 @@ function reminders(){
  const now=Date.now(),out=[];
  for(const e of items.values()){
   if(e.done||!e.date)continue;
-  const at=parse(e.date);at.setDate(at.getDate()-1);let body;
-  const st=validTime(e.start);
-  if(e.allDay||!st){at.setHours(9,0,0,0);body='Mañana, todo el día'}
-  else{const[h,m]=st.split(':').map(Number);at.setHours(h,m,0,0);body='Mañana a las '+st}
-  if(e.place)body+=' · '+e.place;
-  if(at.getTime()>now)out.push({id:e.id,at:at.getTime(),title:e.title,body});
+  const st=validTime(e.start),allDay=e.allDay||!st,place=e.place?' · '+e.place:'';
+  const day=parse(e.date);
+  const before=new Date(day);before.setDate(before.getDate()-1);
+  const soon=new Date(day);
+  if(allDay){before.setHours(9,0,0,0);soon.setHours(9,0,0,0)}
+  else{const[h,m]=st.split(':').map(Number);before.setHours(h,m,0,0);soon.setHours(h,m,0,0);soon.setTime(soon.getTime()-3600000)}
+  const add=(id,at,body)=>{if(at.getTime()>now)out.push({id,at:at.getTime(),title:e.title,body:body+place})};
+  add(e.id,before,allDay?'Mañana, todo el día':'Mañana a las '+st);
+  add(e.id+'-1h',soon,allDay?'Hoy, todo el día':'Dentro de 1 hora, a las '+st);
  }
  return out;
 }
@@ -183,11 +186,11 @@ const canPush=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notifi
 async function getSub(){if(!canPush())return null;const reg=await navigator.serviceWorker.ready;return reg.pushManager.getSubscription()}
 function pushUI(state){
  const box=$('pushBox'),msg=$('pushMsg'),btn=$('pushBtn');
- const M={off:['Activa los avisos y te recordaré cada plan 24 horas antes.','Activar avisos'],
+ const M={off:['Activa los avisos y te recordaré cada plan el día antes y 1 hora antes.','Activar avisos'],
   unsupported:['Para recibir avisos, abre Mi agenda desde su icono en la pantalla de inicio.',''],
   denied:['Las notificaciones están bloqueadas. Actívalas en Ajustes › Notificaciones › Mi agenda y vuelve a abrir la app.',''],
   err:['No se pudieron programar los avisos. Revisa tu conexión.','Reintentar']};
- if(state==='on'||state==='offline'){box.hidden=true;$('status').textContent=state==='on'?'Avisos activados: te recordaré cada plan 24 horas antes.':'Sin conexión: los avisos se actualizarán cuando vuelva internet.';return}
+ if(state==='on'||state==='offline'){box.hidden=true;$('status').textContent=state==='on'?'Avisos activados: te aviso de cada plan el día antes y 1 hora antes.':'Sin conexión: los avisos se actualizarán cuando vuelva internet.';return}
  box.hidden=false;msg.textContent=M[state][0];btn.textContent=M[state][1];btn.hidden=!M[state][1];
 }
 let syncT=null;
