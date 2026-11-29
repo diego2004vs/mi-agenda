@@ -4,7 +4,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const pad=n=>String(n).padStart(2,'0');
 const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
-const TYPES={cita:{n:'Cita',c:'var(--cita)'},quedada:{n:'Quedada',c:'var(--qued)'},trabajo:{n:'Trabajo',c:'var(--trab)'},cumple:{n:'Cumpleaños',c:'var(--cumple)'}};
+const TYPES={cita:{n:'Cita',c:'var(--cita)'},cumple:{n:'Cumpleaños',c:'var(--cumple)'}};
 const fmtMonth=new Intl.DateTimeFormat('es-ES',{month:'long'});
 const fmtDay=new Intl.DateTimeFormat('es-ES',{weekday:'long',day:'numeric',month:'long'});
 const LS='mi-agenda-v1';
@@ -21,7 +21,13 @@ let view='month', cursor=new Date(), sel=iso(new Date());
 cursor=new Date(cursor.getFullYear(),cursor.getMonth(),1);
 let filters=new Set(), lastDeleted=null, editing=null, toastT=null, delArmed=false;
 
-function loadLocal(){try{const a=JSON.parse(localStorage.getItem(LS)||'[]');a.forEach(e=>e&&e.id&&items.set(e.id,e))}catch(e){}}
+function loadLocal(){
+ try{
+  const a=JSON.parse(localStorage.getItem(LS)||'[]');let moved=false;
+  a.forEach(e=>{if(!e||!e.id)return;if(!TYPES[e.type]){e.type='cita';e.done=false;moved=true}items.set(e.id,e)});
+  if(moved)saveLocal();
+ }catch(e){}
+}
 function saveLocal(){try{localStorage.setItem(LS,JSON.stringify([...items.values()]))}catch(e){toast('No se pudo guardar en el móvil',false)}}
 function clean(e){
  const type=TYPES[e.type]?e.type:'cita';
@@ -253,7 +259,7 @@ function applySaid(text){
  const p=window.parsePlan?window.parsePlan(text):null;if(!p)return;
  $('fName').value=p.title||'';
  if(p.date)$('fDate').value=p.date;
- $('form').type.value=p.type;
+ $('form').type.value=TYPES[p.type]?p.type:'cita';
  if(p.start&&p.type!=='cumple'){$('fAll').checked=false;$('fStart').value=p.start;$('fEnd').value=p.end||''}
  else{$('fAll').checked=true;$('fStart').value='';$('fEnd').value=''}
  $('times').hidden=$('fAll').checked;typeUI();
