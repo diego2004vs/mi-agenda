@@ -14,7 +14,7 @@
 <meta name="theme-color" content="#93c572">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 <header class="top">
@@ -74,12 +74,14 @@
    <label style="--c:var(--cita)"><input type="radio" name="type" value="cita" checked><span><i></i>Cita</span></label>
    <label style="--c:var(--qued)"><input type="radio" name="type" value="quedada"><span><i></i>Quedada</span></label>
    <label style="--c:var(--trab)"><input type="radio" name="type" value="trabajo"><span><i></i>Trabajo</span></label>
+   <label style="--c:var(--cumple)"><input type="radio" name="type" value="cumple"><span><i></i>Cumpleaños</span></label>
   </div>
   <label class="f" for="fName">Título</label>
   <input class="inp" id="fName" maxlength="120" autocomplete="off" placeholder="Ej.: Dentista, cena con Ana…">
   <label class="f" for="fDate">Fecha</label>
   <input class="inp" id="fDate" type="date">
-  <label class="sw"><input type="checkbox" id="fAll"> Todo el día</label>
+  <p class="hint" id="cumpleHint" hidden>Se repite cada año en este día y te aviso el día antes y ese mismo día.</p>
+  <label class="sw" id="allRow"><input type="checkbox" id="fAll"> Todo el día</label>
   <div class="two" id="times">
    <div><label class="f" for="fStart">Empieza</label><input class="inp" id="fStart" type="time"></div>
    <div><label class="f" for="fEnd">Termina</label><input class="inp" id="fEnd" type="time"></div>
@@ -99,7 +101,7 @@
 
 <div class="toast" id="toast" role="status"><span id="toastMsg"></span><button id="undo">Deshacer</button></div>
 
-<script src="voice.js?v=6"></script>
-<script src="app.js?v=9"></script>
+<script src="voice.js?v=7"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>

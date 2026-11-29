@@ -4,18 +4,22 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const pad=n=>String(n).padStart(2,'0');
 const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
-const TYPES={cita:{n:'Cita',c:'var(--cita)'},quedada:{n:'Quedada',c:'var(--qued)'},trabajo:{n:'Trabajo',c:'var(--trab)'}};
+const TYPES={cita:{n:'Cita',c:'var(--cita)'},quedada:{n:'Quedada',c:'var(--qued)'},trabajo:{n:'Trabajo',c:'var(--trab)'},cumple:{n:'Cumpleaños',c:'var(--cumple)'}};
 const fmtMonth=new Intl.DateTimeFormat('es-ES',{month:'long'});
 const fmtDay=new Intl.DateTimeFormat('es-ES',{weekday:'long',day:'numeric',month:'long'});
 const LS='mi-agenda-v1';
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 const fold=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const validTime=t=>typeof t==='string'&&/^\d{2}:\d{2}$/.test(t)?t:'';
+const isYearly=e=>e.type==='cumple';
+function occ(e,y){const[,m,d]=e.date.split('-').map(Number);return iso(new Date(y,m-1,Math.min(d,new Date(y,m,0).getDate())))}
+const happensOn=(e,k)=>isYearly(e)?occ(e,+k.slice(0,4))===k:e.date===k;
+function nextDate(e,today){if(!isYearly(e))return e.date;const y=+today.slice(0,4),a=occ(e,y);return a>=today?a:occ(e,y+1)}
 
 let items=new Map();
 let view='month', cursor=new Date(), sel=iso(new Date());
 cursor=new Date(cursor.getFullYear(),cursor.getMonth(),1);
-let filters=new Set(), lastDeleted=null, editing=null, toastT=null;
+let filters=new Set(), lastDeleted=null, editing=null, toastT=null, delArmed=false;
 
 function loadLocal(){try{const a=JSON.parse(localStorage.getItem(LS)||'[]');a.forEach(e=>e&&e.id&&items.set(e.id,e))}catch(e){}}
 function saveLocal(){try{localStorage.setItem(LS,JSON.stringify([...items.values()]))}catch(e){toast('No se pudo guardar en el móvil',false)}}
@@ -36,12 +40,12 @@ function put(e){items.set(e.id,e);saveLocal();render();scheduleSync()}
 function remove(id){items.delete(id);saveLocal();render();scheduleSync()}
 
 const byTime=(a,b)=>(a.allDay===b.allDay?0:a.allDay?-1:1)||(a.start||'').localeCompare(b.start||'')||(a.title||'').localeCompare(b.title||'');
-const onDay=d=>[...items.values()].filter(e=>e.date===d).sort(byTime);
+const onDay=d=>[...items.values()].filter(e=>happensOn(e,d)).sort(byTime);
 
 function itemHTML(e){
  const t=TYPES[e.type]||TYPES.cita;
  const time=e.allDay||!e.start?'<div class="time ad">Todo el día</div>':'<div class="time">'+esc(e.start)+'</div>';
- const meta=[t.n,e.end&&!e.allDay?'hasta '+esc(e.end):'',e.place?esc(e.place):''].filter(Boolean).join(' · ');
+ const meta=[isYearly(e)?t.n+' · cada año':t.n,e.end&&!e.allDay?'hasta '+esc(e.end):'',e.place?esc(e.place):''].filter(Boolean).join(' · ');
  const chk=e.type==='trabajo'?'<button class="chk" data-done="'+esc(e.id)+'" aria-label="'+(e.done?'Marcar como pendiente':'Marcar como hecho')+'"><span>'+(e.done?'✓':'')+'</span></button>':'<span></span>';
  return '<li class="item'+(e.done?' done':'')+'">'+time+'<button class="open" style="--c:'+t.c+'" data-id="'+esc(e.id)+'"><div class="ttl">'+esc(e.title)+'</div><div class="meta">'+meta+'</div></button>'+chk+'</li>';
 }
@@ -51,7 +55,7 @@ function renderMonth(){
  $('title').innerHTML=esc(fmtMonth.format(cursor))+'<small>'+y+'</small>';
  const off=(new Date(y,m,1).getDay()+6)%7, dim=new Date(y,m+1,0).getDate();
  const cells=Math.ceil((off+dim)/7)*7, today=iso(new Date());
- const counts={};for(const e of items.values()){(counts[e.date]??=[]).push(e.type)}
+ const counts={};for(const e of items.values()){if(isYearly(e)){for(const yy of [y-1,y,y+1])(counts[occ(e,yy)]??=[]).push(e.type)}else(counts[e.date]??=[]).push(e.type)}
  let h='';
  for(let i=0;i<cells;i++){
   const d=new Date(y,m,1-off+i), k=iso(d), types=[...new Set(counts[k]||[])].filter(t=>TYPES[t]).slice(0,3);
@@ -68,13 +72,13 @@ function renderMonth(){
 function renderNext(){
  $('chips').innerHTML=Object.entries(TYPES).map(([k,t])=>'<button class="chip" style="--c:'+t.c+'" data-chip="'+k+'" aria-pressed="'+filters.has(k)+'"><i></i>'+t.n+'</button>').join('');
  const qRaw=$('q').value.trim(), q=fold(qRaw), today=iso(new Date());
- let list=[...items.values()].filter(e=>(q?true:e.date>=today)&&(!filters.size||filters.has(e.type))&&(!q||fold([e.title,e.place,e.notes].join(' ')).includes(q)));
- list.sort((a,b)=>a.date.localeCompare(b.date)||byTime(a,b));
+ let list=[...items.values()].map(e=>({e,d:nextDate(e,today)})).filter(({e,d})=>(q?true:d>=today)&&(!filters.size||filters.has(e.type))&&(!q||fold([e.title,e.place,e.notes].join(' ')).includes(q)));
+ list.sort((a,b)=>a.d.localeCompare(b.d)||byTime(a.e,b.e));
  if(!list.length){
   const emptyMsg=qRaw?'No hay planes que coincidan con «'+esc(qRaw)+'».':filters.size?'No hay planes pendientes con ese filtro.':items.size?'No tienes nada pendiente a partir de hoy.':'Aún no has apuntado nada. Pulsa + para añadir tu primer plan.';
   $('nextList').innerHTML='<p class="empty">'+emptyMsg+'</p>';return;
  }
- const groups={};list.forEach(e=>(groups[e.date]??=[]).push(e));
+ const groups={};list.forEach(({e,d})=>(groups[d]??=[]).push(e));
  $('nextList').innerHTML=Object.entries(groups).map(([d,es])=>{
   const diff=Math.round((parse(d)-parse(today))/864e5);
   const rel=diff===0?'hoy':diff===1?'mañana':diff>1?'en '+diff+' días':'hace '+(-diff)+' días';
@@ -97,9 +101,16 @@ function openForm(e,date){
  $('fName').value=e?.title||'';$('fDate').value=e?.date||date||sel;
  $('fAll').checked=!!e?.allDay;$('fStart').value=e?.start||'';$('fEnd').value=e?.end||'';
  $('fPlace').value=e?.place||'';$('fNotes').value=e?.notes||'';
+ delArmed=false;$('fDel').textContent='Borrar';typeUI();
  $('fDel').hidden=!e;$('sayBox').hidden=!!e;$('fSay').value='';sayState('');$('fErr').textContent='';$('times').hidden=$('fAll').checked;
  $('veil').classList.add('on');if(e)setTimeout(()=>$('fName').focus(),50);else $('fSay').focus();
 }
+function typeUI(){
+ const c=$('form').type.value==='cumple';
+ $('allRow').hidden=c;$('cumpleHint').hidden=!c;
+ if(c){$('fAll').checked=true;$('times').hidden=true}
+}
+for(const r of $('form').querySelectorAll('input[name="type"]'))r.addEventListener('change',typeUI);
 function closeForm(){
  $('veil').classList.remove('on');editing=null;
  clearTimeout(sayT);clearTimeout(micT);
@@ -108,17 +119,21 @@ function closeForm(){
 
 $('form').addEventListener('submit',ev=>{
  ev.preventDefault();
- const title=$('fName').value.trim(),date=$('fDate').value,allDay=$('fAll').checked,start=allDay?'':$('fStart').value,end=allDay?'':$('fEnd').value;
+ const title=$('fName').value.trim(),date=$('fDate').value,allDay=$('form').type.value==='cumple'||$('fAll').checked,start=allDay?'':$('fStart').value,end=allDay?'':$('fEnd').value;
  if(!title){$('fErr').textContent='Ponle un título al plan.';$('fName').focus();return}
  if(!date){$('fErr').textContent='Elige una fecha.';$('fDate').focus();return}
  if(end&&!start){$('fErr').textContent='Pon una hora de inicio o borra la de fin.';$('fStart').focus();return}
  if(start&&end&&end<start){$('fErr').textContent='La hora de fin es anterior a la de inicio.';$('fEnd').focus();return}
  const wasEdit=!!editing, type=$('form').type.value;
  const e={id:editing?.id||('e'+Date.now().toString(36)+Math.random().toString(36).slice(2,7)),type,title,date,allDay:allDay||!start,start,end:start?end:'',place:$('fPlace').value.trim(),notes:$('fNotes').value.trim(),done:type==='trabajo'?!!editing?.done:false,created:editing?.created||Date.now()};
- sel=date;const d=parse(date);cursor=new Date(d.getFullYear(),d.getMonth(),1);
- closeForm();put(e);toast(wasEdit?'Cambios guardados':'Plan guardado',false);
+ sel=type==='cumple'?nextDate(e,iso(new Date())):date;const d=parse(sel);cursor=new Date(d.getFullYear(),d.getMonth(),1);
+ closeForm();put(e);toast(type==='cumple'?'Cumpleaños guardado: se repetirá cada año':wasEdit?'Cambios guardados':'Plan guardado',false);
 });
-$('fDel').onclick=()=>{const e=editing;if(!e)return;closeForm();lastDeleted=e;remove(e.id);toast('Plan borrado',true)};
+$('fDel').onclick=()=>{
+ const e=editing;if(!e)return;
+ if(isYearly(e)&&!delArmed){delArmed=true;$('fDel').textContent='¿Borrarlo de todos los años? Toca otra vez';return}
+ closeForm();lastDeleted=e;remove(e.id);toast(isYearly(e)?'Cumpleaños borrado':'Plan borrado',true);
+};
 $('fCancel').onclick=closeForm;
 $('fClose').onclick=closeForm;
 $('veil').addEventListener('click',ev=>{if(ev.target===$('veil'))closeForm()});
@@ -171,15 +186,19 @@ function reminders(){
  const now=Date.now(),out=[];
  for(const e of items.values()){
   if(e.done||!e.date)continue;
-  const st=validTime(e.start),allDay=e.allDay||!st,place=e.place?' · '+e.place:'';
-  const day=parse(e.date);
-  const before=new Date(day);before.setDate(before.getDate()-1);
-  const soon=new Date(day);
-  if(allDay){before.setHours(9,0,0,0);soon.setHours(9,0,0,0)}
-  else{const[h,m]=st.split(':').map(Number);before.setHours(h,m,0,0);soon.setHours(h,m,0,0);soon.setTime(soon.getTime()-3600000)}
-  const add=(id,at,body)=>{if(at.getTime()>now)out.push({id,at:at.getTime(),title:e.title,body:body+place})};
-  add(e.id,before,allDay?'Mañana, todo el día':'Mañana a las '+st);
-  add(e.id+'-1h',soon,allDay?'Hoy, todo el día':'Dentro de 1 hora, a las '+st);
+  const st=validTime(e.start),allDay=e.allDay||!st,place=e.place?' · '+e.place:'',yearly=isYearly(e);
+  const Y=new Date().getFullYear();
+  const dates=yearly?[[occ(e,Y),'-'+Y],[occ(e,Y+1),'-'+(Y+1)]]:[[e.date,'']];
+  for(const [ds,suf] of dates){
+   const day=parse(ds);
+   const before=new Date(day);before.setDate(before.getDate()-1);
+   const soon=new Date(day);
+   if(allDay){before.setHours(9,0,0,0);soon.setHours(9,0,0,0)}
+   else{const[h,m]=st.split(':').map(Number);before.setHours(h,m,0,0);soon.setHours(h,m,0,0);soon.setTime(soon.getTime()-3600000)}
+   const add=(id,at,body)=>{if(at.getTime()>now)out.push({id,at:at.getTime(),title:e.title,body:body+place})};
+   add(e.id+suf,before,yearly?'Mañana es el cumpleaños':allDay?'Mañana, todo el día':'Mañana a las '+st);
+   add(e.id+suf+'-1h',soon,yearly?'Hoy es el cumpleaños':allDay?'Hoy, todo el día':'Dentro de 1 hora, a las '+st);
+  }
  }
  return out;
 }
@@ -235,9 +254,9 @@ function applySaid(text){
  $('fName').value=p.title||'';
  if(p.date)$('fDate').value=p.date;
  $('form').type.value=p.type;
- if(p.start){$('fAll').checked=false;$('fStart').value=p.start;$('fEnd').value=p.end||''}
+ if(p.start&&p.type!=='cumple'){$('fAll').checked=false;$('fStart').value=p.start;$('fEnd').value=p.end||''}
  else{$('fAll').checked=true;$('fStart').value='';$('fEnd').value=''}
- $('times').hidden=$('fAll').checked;
+ $('times').hidden=$('fAll').checked;typeUI();
  $('fPlace').value=p.place||'';
  const d=$('fDate').value;
  const bits=[p.title,d?fmtDay.format(parse(d)):'',p.start?'a las '+p.start:'todo el día'].filter(Boolean).join(', ');

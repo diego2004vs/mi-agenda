@@ -19,7 +19,8 @@
     const out = { title: '', type: 'cita', date: '', start: '', end: '', place: '' };
     const cut = re => { const m = s.match(re); if (m) s = s.slice(0, m.index) + ' ' + s.slice(m.index + m[0].length); return m; };
     const f = fold(s);
-    if (/\b(trabajo|trabajar|turno|curro|currar|reunion|oficina|entregar|entrega|examen|tarea|deberes)\b/.test(f)) out.type = 'trabajo';
+    if (/\bcumple(anos)?\b/.test(f)) out.type = 'cumple';
+    else if (/\b(trabajo|trabajar|turno|curro|currar|reunion|oficina|entregar|entrega|examen|tarea|deberes)\b/.test(f)) out.type = 'trabajo';
     else if (/\b(quedada|quedar|quedo|quedamos|cena|cenar|comida con|comer con|cumple|cumpleanos|fiesta|cervezas?|cafe con|tomar algo|copas?|salir con|planazo)\b/.test(f)) out.type = 'quedada';
 
     // Hora: "de 5 a 7", "de las 5 a las 7", "a las 4 y media de la tarde", "16:30", "a mediodía"
