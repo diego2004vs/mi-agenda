@@ -58,13 +58,16 @@ h2{font:800 22px/1.15 Archivo,sans-serif;margin:0 0 12px}
 .tabs .in{max-width:560px;width:100%;display:flex;gap:8px;align-items:center}
 .tab{flex:1;height:52px;border:0;background:none;border-radius:14px;font-weight:600;color:var(--soft)}
 .tab[aria-current=page]{color:var(--ink);background:var(--cell)}
-.fab{width:60px;height:60px;border-radius:50%;border:0;background:var(--cover);color:var(--coverInk);font-size:32px;line-height:1;box-shadow:0 6px 18px rgba(111,160,72,.45);flex:none}
+.fab{width:60px;height:60px;border-radius:50%;border:0;background:var(--cover);color:var(--coverInk);display:grid;place-items:center;padding:0;box-shadow:0 6px 18px rgba(111,160,72,.45);flex:none}
+.fab svg{display:block}
 .veil{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:10}
 .veil.on{display:flex}
 .sheet{background:var(--bg);width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));max-height:92vh;max-height:92dvh;overflow:auto;animation:up .22s ease-out}
 @keyframes up{from{transform:translateY(40px);opacity:.4}}
 @media (prefers-reduced-motion:reduce){.sheet{animation:none}}
-.sheet h3{font:800 24px/1.1 Archivo,sans-serif;margin:0 0 14px}
+.sheetHead{position:sticky;top:-18px;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:-18px -18px 14px;padding:18px 18px 10px;background:var(--bg)}
+.sheet h3{font:800 24px/1.1 Archivo,sans-serif;margin:0}
+.close{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:var(--cell);color:var(--ink);display:grid;place-items:center;padding:0}
 label.f{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
 .inp{width:100%;height:48px;border:2px solid var(--line);border-radius:12px;background:var(--cell);padding:0 12px;font-size:16px}
 textarea.inp{height:84px;padding:10px 12px;resize:vertical}

@@ -62,7 +62,7 @@ function renderMonth(){
  $('grid').innerHTML=h;
  $('dayTitle').textContent=sel===today?'Hoy, '+fmtDay.format(parse(sel)):cap(fmtDay.format(parse(sel)));
  const list=onDay(sel);
- $('dayList').innerHTML=list.length?list.map(itemHTML).join(''):'<li class="empty">Nada apuntado este día.<button class="ghost" data-new="'+sel+'">Añadir un plan</button></li>';
+ $('dayList').innerHTML=list.length?list.map(itemHTML).join(''):'<li class="empty">Nada apuntado este día.</li>';
 }
 
 function renderNext(){
@@ -120,6 +120,7 @@ $('form').addEventListener('submit',ev=>{
 });
 $('fDel').onclick=()=>{const e=editing;if(!e)return;closeForm();lastDeleted=e;remove(e.id);toast('Plan borrado',true)};
 $('fCancel').onclick=closeForm;
+$('fClose').onclick=closeForm;
 $('veil').addEventListener('click',ev=>{if(ev.target===$('veil'))closeForm()});
 $('fAll').onchange=()=>{$('times').hidden=$('fAll').checked};
 
